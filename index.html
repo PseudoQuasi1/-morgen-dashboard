@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Morgen-Dashboard</title>
+  <meta name="theme-color" content="#0a1628" />
+  
+  <!-- Tailwind CSS via Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React 18 -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Recharts -->
+  <script crossorigin src="https://unpkg.com/prop-types@15.8.1/prop-types.min.js"></script>
+  <script crossorigin src="https://unpkg.com/recharts@2.12.7/umd/Recharts.js"></script>
+  
+  <!-- Babel für JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  
+  <style>
+    body {
+      background-color: #0a1628;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel" data-type="module">
+    const { useState, useEffect } = React;
+    const { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } = Recharts;
+
+    // ============ ICONS (Lucide inline) ============
+    const Icon = ({ children, className = "w-5 h-5", strokeWidth = 1.5 }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" 
+           stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}>
+        {children}
+      </svg>
+    );
+
+    const Cloud = (p) => <Icon {...p}><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></Icon>;
+    const CloudRain = (p) => <Icon {...p}><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></Icon>;
+    const Sun = (p) => <Icon {...p}><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></Icon>;
+    const CloudSnow = (p) => <Icon {...p}><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M8 15h.01"/><path d="M8 19h.01"/><path d="M12 17h.01"/><path d="M12 21h.01"/><path d="M16 15h.01"/><path d="M16 19h.01"/></Icon>;
+    const Wind = (p) => <Icon {...p}><path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/><path d="M9.6 4.6A2 2 0 1 1 11 8H2"/><path d="M12.6 19.4A2 2 0 1 0 14 16H2"/></Icon>;
+    const Droplets = (p) => <Icon {...p}><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/></Icon>;
+    const Coffee = (p) => <Icon {...p}><path d="M10 2v2"/><path d="M14 2v2"/><path d="M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1"/><path d="M6 2v2"/></Icon>;
+    const UtensilsCrossed = (p) => <Icon {...p}><path d="m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8"/><path d="M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7"/><path d="m2.1 21.8 6.4-6.3"/><path d="m19 5-7 7"/></Icon>;
+    const Moon = (p) => <Icon {...p}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></Icon>;
+    const Dumbbell = (p) => <Icon {...p}><path d="M14.4 14.4 9.6 9.6"/><path d="M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z"/><path d="m21.5 21.5-1.4-1.4"/><path d="M3.9 3.9 2.5 2.5"/><path d="M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z"/></Icon>;
+    const Pill = (p) => <Icon {...p}><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></Icon>;
+    const Newspaper = (p) => <Icon {...p}><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></Icon>;
+    const TrendingUp = (p) => <Icon {...p}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></Icon>;
+    const Calendar = (p) => <Icon {...p}><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></Icon>;
+    const AlertCircle = (p) => <Icon {...p}><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></Icon>;
+
+    // ============ DATA ============
+    const planData = {
+      '2026-06-15': { fruehstueck: 'Porridge', mittag: 'Tortellini mit Tomatensauce', abend: 'Butter Chicken', training: null, tabletten: null },
+      '2026-06-16': { fruehstueck: 'Joghurt', mittag: 'Gorilla Kitchen Bowl', abend: 'Italienische Anti Pasti', training: null, tabletten: null },
+      '2026-06-17': { fruehstueck: 'Felzl Weckerl', mittag: 'Asia Bowl Uncle Lee', abend: 'Pistazien Pasta', training: 'Rücken', tabletten: 'Magnesium' },
+      '2026-06-18': { fruehstueck: 'Felzl Weckerl', mittag: 'Semmelknödel mit Gulasch', abend: 'Steak mit Kräuterbaguette', training: 'EMS', tabletten: 'Magnesium & Omega3' },
+    };
+
+    const konsistenzData = [
+      { tag: 'Mo', plan: 1, ist: 1 },
+      { tag: 'Di', plan: 1, ist: 1 },
+      { tag: 'Mi', plan: 1, ist: 0 },
+      { tag: 'Do', plan: 1, ist: 0 },
+      { tag: 'Fr', plan: 0, ist: 0 },
+      { tag: 'Sa', plan: 0, ist: 0 },
+      { tag: 'So', plan: 0, ist: 0 },
+    ];
+
+    const weatherCodeMap = {
+      0: { label: 'Klar', icon: Sun },
+      1: { label: 'Überwiegend klar', icon: Sun },
+      2: { label: 'Teilweise bewölkt', icon: Cloud },
+      3: { label: 'Bedeckt', icon: Cloud },
+      45: { label: 'Nebel', icon: Cloud },
+      48: { label: 'Raureif-Nebel', icon: Cloud },
+      51: { label: 'Leichter Nieselregen', icon: CloudRain },
+      53: { label: 'Nieselregen', icon: CloudRain },
+      55: { label: 'Starker Nieselregen', icon: CloudRain },
+      61: { label: 'Leichter Regen', icon: CloudRain },
+      63: { label: 'Regen', icon: CloudRain },
+      65: { label: 'Starker Regen', icon: CloudRain },
+      71: { label: 'Leichter Schnee', icon: CloudSnow },
+      73: { label: 'Schnee', icon: CloudSnow },
+      75: { label: 'Starker Schnee', icon: CloudSnow },
+      80: { label: 'Regenschauer', icon: CloudRain },
+      81: { label: 'Starker Regenschauer', icon: CloudRain },
+      82: { label: 'Heftiger Regenschauer', icon: CloudRain },
+      95: { label: 'Gewitter', icon: CloudRain },
+    };
+
+    function formatDate(date) {
+      const days = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+      const months = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+      return `${days[date.getDay()]}, ${date.getDate()}. ${months[date.getMonth()]} ${date.getFullYear()}`;
+    }
+
+    function getPlanKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getGreeting(hour) {
+      if (hour < 10) return 'Guten Morgen';
+      if (hour < 17) return 'Guten Tag';
+      return 'Guten Abend';
+    }
+
+    // ============ MAIN APP ============
+    function MorgenDashboard() {
+      const [now, setNow] = useState(new Date());
+      const [weather, setWeather] = useState(null);
+      const [weatherLoading, setWeatherLoading] = useState(true);
+      const [weatherError, setWeatherError] = useState(null);
+      const [news, setNews] = useState([]);
+      const [newsLoading, setNewsLoading] = useState(true);
+      const [newsError, setNewsError] = useState(null);
+
+      useEffect(() => {
+        const interval = setInterval(() => setNow(new Date()), 60000);
+        return () => clearInterval(interval);
+      }, []);
+
+      useEffect(() => {
+        fetch('https://api.open-meteo.com/v1/forecast?latitude=48.2082&longitude=16.3738&current=temperature_2m,weather_code,relative_humidity_2m,wind_speed_10m,apparent_temperature&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=Europe/Vienna&forecast_days=1')
+          .then(r => r.json())
+          .then(data => { setWeather(data); setWeatherLoading(false); })
+          .catch(err => { setWeatherError(err.message); setWeatherLoading(false); });
+      }, []);
+
+      useEffect(() => {
+        const feeds = [
+          { name: 'Search Engine Land', url: 'https://searchengineland.com/library/channel/ppc/feed' },
+          { name: 'Search Engine Journal', url: 'https://www.searchenginejournal.com/category/pay-per-click/feed/' },
+        ];
+        
+        Promise.all(feeds.map(feed => 
+          fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed.url)}&count=4`)
+            .then(r => r.json())
+            .then(data => ({ source: feed.name, items: data.items || [] }))
+            .catch(() => ({ source: feed.name, items: [] }))
+        ))
+        .then(results => {
+          const merged = results.flatMap(r => 
+            r.items.slice(0, 3).map(item => ({
+              title: item.title,
+              link: item.link,
+              source: r.source,
+              pubDate: new Date(item.pubDate),
+              description: (item.description || '').replace(/<[^>]*>/g, '').slice(0, 140) + '...',
+            }))
+          ).sort((a, b) => b.pubDate - a.pubDate).slice(0, 6);
+          setNews(merged);
+          setNewsLoading(false);
+        })
+        .catch(err => { setNewsError(err.message); setNewsLoading(false); });
+      }, []);
+
+      const todayPlan = planData[getPlanKey(now)] || { fruehstueck: '–', mittag: '–', abend: '–', training: null, tabletten: null };
+      const WeatherIcon = weather ? (weatherCodeMap[weather.current.weather_code]?.icon || Cloud) : Cloud;
+      const weatherLabel = weather ? weatherCodeMap[weather.current.weather_code]?.label : '';
+
+      return (
+        <div className="min-h-screen p-4 md:p-6 lg:p-8" style={{ color: '#e2e8f0' }}>
+          <div className="max-w-7xl mx-auto space-y-6">
+            
+            {/* Header */}
+            <header className="pb-4" style={{ borderBottom: '1px solid #183256' }}>
+              <div className="flex items-baseline justify-between flex-wrap gap-2">
+                <div>
+                  <h1 className="text-2xl md:text-3xl font-light">{getGreeting(now.getHours())}, Michael</h1>
+                  <p className="text-sm md:text-base mt-1" style={{ color: '#94a3b8' }}>{formatDate(now)}</p>
+                </div>
+                <div className="text-3xl md:text-4xl font-light tabular-nums" style={{ color: '#cbd5e1' }}>
+                  {String(now.getHours()).padStart(2, '0')}:{String(now.getMinutes()).padStart(2, '0')}
+                </div>
+              </div>
+            </header>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              
+              {/* Wetter */}
+              <section className="rounded-2xl p-6" style={{ backgroundColor: '#0f1e3a', border: '1px solid #183256' }}>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xs uppercase tracking-wider font-medium" style={{ color: '#64748b' }}>Wetter Wien</h2>
+                  <span className="text-xs" style={{ color: '#475569' }}>Open-Meteo</span>
+                </div>
+                
+                {weatherLoading && <div className="text-sm" style={{ color: '#64748b' }}>Lade...</div>}
+                {weatherError && <div className="text-sm flex items-center gap-2" style={{ color: '#f87171' }}><AlertCircle className="w-4 h-4" /> {weatherError}</div>}
+                
+                {weather && (
+                  <div>
+                    <div className="flex items-center gap-6 mb-4">
+                      <WeatherIcon className="w-16 h-16" strokeWidth={1.2} />
+                      <div>
+                        <div className="text-5xl font-extralight" style={{ color: '#f8fafc' }}>
+                          {Math.round(weather.current.temperature_2m)}°
+                        </div>
+                        <div className="text-sm mt-1" style={{ color: '#94a3b8' }}>{weatherLabel}</div>
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-3 gap-3 text-sm">
+                      <div className="rounded-lg p-3" style={{ backgroundColor: '#0a1628', border: '1px solid #183256' }}>
+                        <div className="text-xs mb-1" style={{ color: '#64748b' }}>Gefühlt</div>
+                        <div className="font-light" style={{ color: '#e2e8f0' }}>{Math.round(weather.current.apparent_temperature)}°</div>
+                      </div>
+                      <div className="rounded-lg p-3" style={{ backgroundColor: '#0a1628', border: '1px solid #183256' }}>
+                        <div className="text-xs mb-1 flex items-center gap-1" style={{ color: '#64748b' }}><Droplets className="w-3 h-3" /> Luft</div>
+                        <div className="font-light" style={{ color: '#e2e8f0' }}>{weather.current.relative_humidity_2m}%</div>
+                      </div>
+                      <div className="rounded-lg p-3" style={{ backgroundColor: '#0a1628', border: '1px solid #183256' }}>
+                        <div className="text-xs mb-1 flex items-center gap-1" style={{ color: '#64748b' }}><Wind className="w-3 h-3" /> Wind</div>
+                        <div className="font-light" style={{ color: '#e2e8f0' }}>{Math.round(weather.current.wind_speed_10m)} km/h</div>
+                      </div>
+                    </div>
+                    
+                    <div className="mt-4 pt-4 flex items-center justify-between text-sm" style={{ borderTop: '1px solid #183256' }}>
+                      <span style={{ color: '#64748b' }}>Heute</span>
+                      <span style={{ color: '#cbd5e1' }}>
+                        {Math.round(weather.daily.temperature_2m_min[0])}° / {Math.round(weather.daily.temperature_2m_max[0])}°
+                      </span>
+                      <span style={{ color: '#64748b' }}>Regen</span>
+                      <span style={{ color: '#cbd5e1' }}>{weather.daily.precipitation_probability_max[0]}%</span>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Plan */}
+              <section className="rounded-2xl p-6" style={{ backgroundColor: '#0f1e3a', border: '1px solid #183256' }}>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xs uppercase tracking-wider font-medium" style={{ color: '#64748b' }}>Mein Plan heute</h2>
+                  <Calendar className="w-4 h-4" />
+                </div>
+                
+                <div className="space-y-3">
+                  <PlanRow icon={Coffee} label="Frühstück" value={todayPlan.fruehstueck} />
+                  <PlanRow icon={UtensilsCrossed} label="Mittag" value={todayPlan.mittag} />
+                  <PlanRow icon={Moon} label="Abend" value={todayPlan.abend} />
+                  <div className="grid grid-cols-2 gap-3 pt-2">
+                    <PlanCard icon={Dumbbell} label="Training" value={todayPlan.training || 'Pause'} highlight={!!todayPlan.training} />
+                    <PlanCard icon={Pill} label="Supplements" value={todayPlan.tabletten || '–'} highlight={!!todayPlan.tabletten} />
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            {/* Konsistenz Chart */}
+            <section className="rounded-2xl p-6" style={{ backgroundColor: '#0f1e3a', border: '1px solid #183256' }}>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-xs uppercase tracking-wider font-medium" style={{ color: '#64748b' }}>Konsistenz diese Woche</h2>
+                  <p className="text-sm mt-1" style={{ color: '#94a3b8' }}>Plan vs. Ist, Trainings & Tabletten</p>
+                </div>
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              
+              <div style={{ height: '180px' }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={konsistenzData} margin={{ top: 5, right: 5, bottom: 5, left: -25 }}>
+                    <XAxis dataKey="tag" stroke="#64748b" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#183256' }} />
+                    <YAxis stroke="#64748b" tick={{ fill: '#94a3b8', fontSize: 12 }} axisLine={{ stroke: '#183256' }} domain={[0, 1]} ticks={[0, 1]} />
+                    <Tooltip 
+                      contentStyle={{ backgroundColor: '#0a1628', border: '1px solid #183256', borderRadius: '8px', color: '#f1f5f9' }}
+                      formatter={(value, name) => [value === 1 ? 'Ja' : 'Nein', name === 'plan' ? 'Geplant' : 'Erledigt']}
+                    />
+                    <Bar dataKey="plan" fill="#183256" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="ist" fill="#60a5fa" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+              
+              <div className="flex items-center gap-4 mt-3 text-xs">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: '#183256' }}></div>
+                  <span style={{ color: '#94a3b8' }}>Geplant</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: '#60a5fa' }}></div>
+                  <span style={{ color: '#94a3b8' }}>Erledigt (kommt aus Hevy/Yazio)</span>
+                </div>
+              </div>
+            </section>
+
+            {/* News */}
+            <section className="rounded-2xl p-6" style={{ backgroundColor: '#0f1e3a', border: '1px solid #183256' }}>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h2 className="text-xs uppercase tracking-wider font-medium" style={{ color: '#64748b' }}>Performance Marketing News</h2>
+                  <p className="text-sm mt-1" style={{ color: '#94a3b8' }}>Search Engine Land & Search Engine Journal</p>
+                </div>
+                <Newspaper className="w-4 h-4" />
+              </div>
+              
+              {newsLoading && <div className="text-sm" style={{ color: '#64748b' }}>Lade News...</div>}
+              {newsError && <div className="text-sm flex items-center gap-2" style={{ color: '#f87171' }}><AlertCircle className="w-4 h-4" /> {newsError}</div>}
+              
+              {!newsLoading && news.length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {news.map((item, idx) => (
+                    <a key={idx} href={item.link} target="_blank" rel="noopener noreferrer"
+                       className="block rounded-lg p-4 transition-colors"
+                       style={{ backgroundColor: '#0a1628', border: '1px solid #183256' }}>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs" style={{ color: '#60a5fa' }}>{item.source}</span>
+                        <span className="text-xs" style={{ color: '#475569' }}>
+                          {item.pubDate.toLocaleDateString('de-AT', { day: '2-digit', month: '2-digit' })}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-medium leading-snug mb-2" style={{ color: '#e2e8f0' }}>{item.title}</h3>
+                      <p className="text-xs leading-relaxed line-clamp-2" style={{ color: '#64748b' }}>{item.description}</p>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <footer className="text-center text-xs pt-2" style={{ color: '#475569' }}>
+              v0.1 · Wetter & News live · Plan-Daten statisch (Phase 2: Google Sheets API) · Ist-Daten folgen (Phase 2: Hevy/Yazio)
+            </footer>
+          </div>
+        </div>
+      );
+    }
+
+    function PlanRow({ icon: IconComp, label, value }) {
+      return (
+        <div className="flex items-center gap-4 py-2" style={{ borderBottom: '1px solid rgba(24, 50, 86, 0.5)' }}>
+          <div className="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0" style={{ backgroundColor: '#183256' }}>
+            <IconComp className="w-5 h-5" strokeWidth={1.5} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-xs mb-0.5" style={{ color: '#64748b' }}>{label}</div>
+            <div className="text-sm truncate" style={{ color: '#e2e8f0' }}>{value}</div>
+          </div>
+        </div>
+      );
+    }
+
+    function PlanCard({ icon: IconComp, label, value, highlight }) {
+      return (
+        <div className="rounded-lg p-3" style={{ 
+          backgroundColor: highlight ? '#183256' : '#0a1628',
+          border: '1px solid #183256'
+        }}>
+          <div className="flex items-center gap-2 mb-1">
+            <IconComp className="w-4 h-4" strokeWidth={1.5} />
+            <span className="text-xs" style={{ color: '#94a3b8' }}>{label}</span>
+          </div>
+          <div className="text-sm font-medium" style={{ color: highlight ? '#f1f5f9' : '#cbd5e1' }}>{value}</div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<MorgenDashboard />);
+  </script>
+</body>
+</html>
